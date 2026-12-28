@@ -32,11 +32,12 @@ partial class Zap {
  double interval=10;
  bool sampling;
  async void Sample(){
-  if(sampling)return;
+  if(sampling||!VisiblePage||graph==null)return;
   sampling=true;
   Reading now=null;
   try{now=await Task.Run(()=>Counters());}catch(NetworkInformationException){}catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
   finally{sampling=false;}
+  if(!VisiblePage||graph==null)return;
   if(last==null||now==null||now.Id!=last.Id||now.Time-last.Time>4||now.Received<last.Received||now.Sent<last.Sent)traffic.Clear();
   else if(now.Time>last.Time){
    double elapsed=now.Time-last.Time;
@@ -47,8 +48,8 @@ partial class Zap {
   last=now;DrawTraffic();
  }
  void StartTraffic(){
-  var clock=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
-  clock.Tick+=(o,e)=>Sample();w.Closed+=(o,e)=>clock.Stop();clock.Start();Sample();
+  graphTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+  graphTimer.Tick+=(o,e)=>Sample();
  }
  static string Rate(double bps){
   if(bps<1000)return bps.ToString("0")+" бит/с";

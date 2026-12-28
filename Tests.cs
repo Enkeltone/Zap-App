@@ -7,6 +7,42 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 partial class Zap{
+ static void MonitorTests(){
+  for(int first=0;first<4;first++)for(int second=0;second<4;second++)foreach(bool internet in new[]{false,true}){
+   int tries=0,waits=0,connections=0;
+   var code=ConfirmFailure(()=>{
+    var failure=tries++==0?first:second;
+    return System.Threading.Tasks.Task.FromResult(new Result{Times=new[]{(failure&1)==1?-1:40,(failure&2)==2?-3:30,-1,-1}});
+   },()=>{connections++;return System.Threading.Tasks.Task.FromResult(internet);},
+    ()=>{waits++;return System.Threading.Tasks.Task.FromResult(true);}).GetAwaiter().GetResult();
+   int overlap=first&second;
+   if(tries!=(first==0?1:2)||waits!=tries-1||connections!=(overlap==0?0:1)||code!=(overlap==0?0:internet?overlap:-1))throw new Exception("Monitor validation");
+  }
+  File.WriteAllText("monitor.log","32/32 checks passed");
+ }
+ void TrayTests(){
+  int step=0;
+  var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(700)};
+  timer.Tick+=(s,e)=>{
+   try{
+    File.AppendAllText("tray.log",String.Format("{0} visible={1} graph={2} status={3} watch={4}\n",step,w.IsVisible,graphTimer.IsEnabled,visibleTimer.IsEnabled,hourly.IsEnabled));
+    if(!hourly.IsEnabled||!tray.Visible)throw new Exception("Tray missing");
+    if(step==0||step==2){
+     if(w.IsVisible||graphTimer.IsEnabled||visibleTimer.IsEnabled)throw new Exception("Background UI running");
+     if(step==0&&hourly.Interval.TotalSeconds!=30)throw new Exception("Login delay");
+     wake.Set();
+    }else if(step==1||step==3){
+     if(!w.IsVisible||!visibleTimer.IsEnabled||!graphTimer.IsEnabled)throw new Exception("Window hidden");
+     if(step==1)w.Close();else Show(2);
+    }else if(step==4){
+     if(graphTimer.IsEnabled)throw new Exception("Chart on settings");
+     timer.Stop();File.AppendAllText("tray.log","PASS");ExitApp();
+    }
+    step++;
+   }catch(Exception ex){File.AppendAllText("tray.log",ex.ToString());timer.Stop();ExitApp();}
+  };
+  timer.Start();
+ }
  static void TestPower(FrameworkElement root){
   var button=(FrameworkElement)root.FindName("PowerButton");
   if(button==null)button=FindButton(root);
@@ -33,6 +69,7 @@ partial class Zap{
   return null;
  }
  static void SelfTest(){
+  MonitorTests();
   root=ServiceFolder(Reg("ImagePath"));
   Verify();
   ValidateFolder();

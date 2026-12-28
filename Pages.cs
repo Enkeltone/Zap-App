@@ -74,8 +74,17 @@ partial class Zap {
  static TextBox Input(string value){return new TextBox{Text=value,Width=200};}
  void Settings(){
   var startup=Box("Запускать службу вместе с Windows",Boot);
-  var auto=Box("При входе в Windows проверять и включать лучший профиль",Registry.GetValue(RunKey,"Zap App",null)!=null);
-  Add(Card(Stack(Text("Автозапуск",16,ink,true),startup,auto,Gap(Text("Подтвердите запрос Windows при входе. Если ни один профиль не откроет и Discord, и YouTube, останется прежний.",13,muted),0,5))));
+  var auto=Box("Запускать Zap App в трее при входе в Windows",Login);
+  var watch=Box("Проверять связь при входе и раз в час",Watch);
+  monitorLabel=Gap(Text(monitorInfo,13,muted),0,9);
+  var configured=Convert.ToInt32(Registry.GetValue(Prefs,"Recovery",0))==1;
+  var recovery=Btn(configured?"Отключить":"Разрешить",RecoveryClick);
+  var background=Card(Stack(Text("Фоновая работа",16,ink,true),auto,watch,monitorLabel,
+    Gap(Pair(Text(RecoveryEnabled?"Автовосстановление включено":configured?"Сменили папку · обновите разрешение":"Автовосстановление выключено",14,ink,true),recovery),0,10),
+    Gap(Text("При сбое повторяем проверку через 15 секунд. Смена профиля может прервать связь. Если Windows сообщает о работе микрофона, смену откладываем.",13,muted),0,6)));
+  auto.Click+=(o,e)=>{try{SetLogin(auto.IsChecked==true);note.Text="Автозапуск сохранён.";}catch(Exception ex){auto.IsChecked=Login;Error(ex);}};
+  watch.Click+=(o,e)=>{Registry.SetValue(Prefs,"Hourly",watch.IsChecked==true?1:0);CancelMonitor();MonitorStatus(Watch?"Проверки включены":"Проверки отключены");};
+  Add(Card(Stack(Text("Служба Windows",16,ink,true),startup)));
   var modes=new[]{"disabled","all","tcp","udp"};
   var game=Choice(new[]{"Выключен","TCP и UDP","Только TCP","Только UDP"},Array.IndexOf(modes,Option(Game,"mode","disabled")));
   var tcp=Input(Option(Game,"tcp","1024-65535"));var udp=Input(Option(Game,"udp","1024-65535"));
@@ -111,7 +120,7 @@ partial class Zap {
    int selected=ips.SelectedIndex;
    bool download=reload.IsChecked==true;
    var indices=selectors.Select(s=>s.SelectedIndex-1).ToArray();
-   bool boot=startup.IsChecked==true,login=auto.IsChecked==true;
+   bool boot=startup.IsChecked==true;
    Work(()=>{
     foreach(string line in changes[Game].Trim().Split('\n').Skip(1))Ports(line.Trim().Substring(4));
     if(download){
@@ -135,11 +144,11 @@ partial class Zap {
     }
     Apply(Current,Running,boot,()=>{foreach(var x in payload)File.WriteAllBytes(P(x.Key),x.Value);},
       ()=>{foreach(var x in old)if(x.Value==null)File.Delete(P(x.Key));else File.WriteAllBytes(P(x.Key),x.Value);});
-    SetLogin(login);
     ClearScores();return "Настройки применены.";
    },"Сохраняем настройки…");
   },true);
   foreach(UIElement e in body.Children)e.IsEnabled=admin;
+  body.Children.Insert(0,background);
   body.Children.Insert(0,Card(Pair(Stack(Text("Папка Zapret",16,ink,true),Gap(Text(root,13,muted),0,5)),Btn("Выбрать папку",()=>Pick(false),true))));
   Add(save);
  }

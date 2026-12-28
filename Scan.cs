@@ -25,15 +25,16 @@ partial class Zap {
   }catch(TaskCanceledException){return -3;}catch{return -1;}
  }
  static Result Measure(string name){return new Result{Name=name,Times=Task.WhenAll(hosts.Select(Probe)).GetAwaiter().GetResult()};}
- static void Scan(Action<int,string,Result> report,CancellationToken cancel){
+ static void Scan(Action<int,string,Result> report,CancellationToken cancel,Func<bool> finished=null,string skip=null){
   Verify();
-  var names=Profiles;
+  var names=Profiles.Where(n=>n!=skip).ToArray();
   var configs=names.Select(Args).ToArray();
   bool restore=Running;
   try{
    Power(false);
    if(Process.GetProcessesByName("winws").Length+Process.GetProcessesByName("winws2").Length>0)throw new Exception("Закройте отдельно запущенный Zapret.");
    for(int i=0;i<names.Length;i++){
+    if(finished!=null&&finished())break;
     cancel.ThrowIfCancellationRequested();
     report(i,names[i],null);
     using(var proc=Process.Start(new ProcessStartInfo(Binary,configs[i]){WorkingDirectory=P("bin"),UseShellExecute=false,CreateNoWindow=true})){

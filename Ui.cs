@@ -8,6 +8,7 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 using System.Reflection;
 using System.Security.Principal;
+using System.Security.AccessControl;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -72,7 +73,8 @@ partial class Zap {
  }
  void Show(int index){
   graph=null;
-  if(!Ready()){Welcome();return;}
+  monitorLabel=null;
+  if(!Ready()){Welcome();SyncActivity();return;}
   top.Visibility=Visibility.Visible;
   page=index;Status();menu.Children.Clear();body.Children.Clear();
   Get<ScrollViewer>("scroll").ScrollToTop();
@@ -85,9 +87,11 @@ partial class Zap {
   }
   top.Content=new[]{"Проверить связь","Проверить все","Открыть папку","Проверить версию"}[index];
   if(index==0)Home();if(index==1)ListProfiles();if(index==2)Settings();if(index==3)Updates();
+  SyncActivity();
  }
  async void Work(Func<string> job,string message,bool scan=false,Action done=null){
-  if(busy)return;
+  if(busy||repairing)return;
+  CancelMonitor();
   busy=true;body.IsEnabled=top.IsEnabled=menu.IsEnabled=Get<Button>("access").IsEnabled=false;
   note.Text=message;
   progress.Visibility=Visibility.Visible;progress.IsIndeterminate=!scan;progress.Value=0;
@@ -95,7 +99,7 @@ partial class Zap {
   bool ok=false;
   try{note.Text=await Task.Run(job);ok=true;}
   catch(OperationCanceledException){note.Text="Проверка отменена. Исходное состояние службы восстановлено.";}
-  catch(Exception ex){note.Text="Операция не завершена.";Error(ex);}
+  catch(Exception ex){note.Text="Операция не завершена. "+ex.Message;if(VisiblePage)Error(ex);}
   finally{
    busy=false;body.IsEnabled=top.IsEnabled=menu.IsEnabled=Get<Button>("access").IsEnabled=true;
    progress.Visibility=cancel.Visibility=Visibility.Collapsed;Show(page);
@@ -106,7 +110,7 @@ partial class Zap {
   if(admin)return true;
   try{
    Process.Start(new ProcessStartInfo(exe,"--admin "+page+" "+action){Verb="runas",UseShellExecute=true});
-   w.Close();
+   ExitApp();
   }catch{note.Text="Для изменения службы нужны права администратора.";}
   return false;
  }
@@ -188,28 +192,31 @@ partial class Zap {
   root=ServiceFolder(Reg("ImagePath"))??root;
   using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(stream);
   body=Get<StackPanel>("body");menu=Get<StackPanel>("menu");note=Get<TextBlock>("note");progress=Get<ProgressBar>("progress");top=Get<Button>("top");cancel=Get<Button>("cancel");
-  w.Closing+=(o,e)=>{if(busy){e.Cancel=true;if(cancel.IsVisible)stop.Cancel();note.Text="Завершаем операцию. Дождитесь восстановления службы."; }};
   cancel.Click+=(o,e)=>stop.Cancel();
-  if(admin)Get<Button>("access").Visibility=Visibility.Collapsed;
+  Get<Button>("access").Visibility=Visibility.Collapsed;
   Get<Button>("access").Click+=(o,e)=>Access();
   top.Click+=(o,e)=>{if(page==0)Check();else if(page==1)Test();else if(page==2)Process.Start("explorer.exe","\""+root+"\"");else{Refresh();Show(3);}};
   if(File.Exists(cache))try{scores=new JavaScriptSerializer().Deserialize<List<Result>>(File.ReadAllText(cache));date=File.GetLastWriteTime(cache).ToString("dd.MM  HH:mm");}catch{scores=new List<Result>();}
-  Show(args.Length>1&&args[0]=="--admin"?int.Parse(args[1]):0);
+  bool silent=args.Contains("--auto");
+  if(!silent)Show(args.Length>1&&args[0]=="--admin"?int.Parse(args[1]):0);
 #if TEST
   if(args.Contains("--welcome"))root=Path.GetTempPath();
   if(args.Contains("--preview")){Preview();return;}
 #endif
-  var app=new Application();
+  var app=new Application{MainWindow=w,ShutdownMode=ShutdownMode.OnMainWindowClose};
+  app.SessionEnding+=(o,e)=>exitNow=true;
+  PrepareTray(silent);
+#if TEST
+  if(args.Contains("--tray-test"))TrayTests();
+#endif
   w.ContentRendered+=(sender,eventArgs)=>{
   if(timerStarted)return;
   timerStarted=true;
-  StartTraffic();
-  var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
-  timer.Tick+=(o,e)=>{if(!busy&&Ready()){bool was=active;Status();if(was!=active){live=null;if(page==0)Show(0);}}};timer.Start();
+  SyncActivity();
   if(args.Contains("pick")||args.Contains("bundle")){Pick(args.Contains("bundle"));return;}
   if(!Ready())return;
   Refresh();
-  if(args.Contains("--auto"))Test(true,true);
+  if(args.Contains("recovery"))RecoveryClick();
   else if(args.Contains("test"))Test(true);
   else if(args.Contains("toggle"))Toggle();
   else if(args.Contains("switch"))Switch(Profiles[int.Parse(args.Last())]);
@@ -222,12 +229,13 @@ partial class Zap {
     smoke.Stop();
     File.WriteAllText("smoke.log",note.Text+" "+updates);
     Preview();
-    w.Close();
+    ExitApp();
    };smoke.Start();
   }
 #endif
   };
-  app.Run(w);
+  if(!silent)w.Show();
+  app.Run();
  }
  bool timerStarted;
  [STAThread] static void Main(string[] args){
@@ -236,16 +244,30 @@ partial class Zap {
 #if TEST
    if(args.Contains("--verify")){SelfTest();return;}
 #endif
-   if(args.Contains("--auto")&&!admin){Process.Start(new ProcessStartInfo(exe,"--auto"){Verb="runas",UseShellExecute=true});return;}
+   if(args.Contains("--repair")){Environment.ExitCode=Repair();return;}
+   if(args.Contains("--enable-recovery")&&admin){
+    root=ServiceFolder(Reg("ImagePath"));
+    EnableRecovery(true);
+    Microsoft.Win32.Registry.SetValue(Prefs,"Hourly",1);
+    return;
+   }
+   bool auto=args.Contains("--auto");
+   if(!args.Contains("--admin")){
+    try{using(var signal=EventWaitHandle.OpenExisting(WakeName,EventWaitHandleRights.Modify)){if(!auto)signal.Set();return;}}
+    catch(WaitHandleCannotBeOpenedException){}
+    catch(UnauthorizedAccessException){if(auto)return;}
+   }
    bool first;
-   using(var mutex=new Mutex(true,admin?"ZapApp.Admin":"ZapApp.View",out first)){
-    if(!first){MessageBox.Show("Zap App уже открыт. Перейдите в его окно.","Zap App");return;}
+   using(var mutex=new Mutex(true,admin?"ZapApp.2.Admin":"ZapApp.2.View",out first)){
+    if(!first)return;
     new Zap().Start(args);
    }
   }catch(Exception e){
 #if TEST
    if(args.Contains("--verify")||args.Contains("--preview")||args.Contains("--smoke")){File.WriteAllText("error.log",e.ToString());return;}
 #endif
+   if(args.Contains("--repair")||args.Contains("--auto")){Environment.ExitCode=1;return;}
+   Environment.ExitCode=1;
    MessageBox.Show(e.Message,"Zap App");
   }
  }

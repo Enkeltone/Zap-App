@@ -84,7 +84,7 @@ partial class Zap {
   if(!Ask((first?"Создать службу Windows zapret":"Переключить службу zapret на другую папку")+
     "?\n\n"+path+"\n\nИспользуйте только доверенные файлы. Служба работает с системными правами."+
     (first?"\nЗатем начнётся проверка и подключение лучшего профиля.":"\nВозможен краткий перерыв связи.")))return;
-  bool login=first&&Ask("Проверять и включать лучший профиль при каждом входе в Windows? Потребуется подтверждение Windows.");
+  bool login=first&&Ask("Запускать Zap App в трее при входе в Windows и проверять связь каждый час? Разрешить автоматическое восстановление можно отдельно в настройках.");
   Work(()=>{
    if(bundled&&!Directory.Exists(path)){
     if(File.Exists(bundle))Unpack(bundle,path);
@@ -99,7 +99,7 @@ partial class Zap {
    }
    ConnectFolder(path);
    ClearScores();
-   if(login)SetLogin(true);
+   if(login){SetLogin(true);Configure(Reg("ImagePath"),Current,true);}
    return "Папка подключена.";
   },"Подключаем папку…",false,()=>{Refresh();if(first)Test(true,true);else Show(0);});
  }
