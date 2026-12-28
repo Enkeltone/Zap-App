@@ -1,0 +1,20 @@
+*.exe
+*.dll
+*.pdb
+*.zip
+*.log
+*.tmp
+*.user
+*.lnk
+preview*.png
+results.json
+.vs/
+.vscode/
+bin/
+obj/
+dist/
+TestData/
+test-*/
+first run */
+Zapret*/
+Zap App/

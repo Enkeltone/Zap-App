@@ -1,0 +1,65 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Zap App" Width="938" Height="696" MinWidth="820" MinHeight="620" WindowStartupLocation="CenterScreen" Background="#FAFAFB" FontFamily="Segoe UI" FontSize="14" Foreground="#202125" TextOptions.TextFormattingMode="Display">
+<Window.Resources>
+<ControlTemplate x:Key="PowerTemplate" TargetType="Button">
+<Grid Background="Transparent">
+<Ellipse x:Name="disc" Fill="White" IsHitTestVisible="False"/>
+<ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+</Grid>
+<ControlTemplate.Triggers>
+<Trigger Property="IsMouseOver" Value="True"><Setter TargetName="disc" Property="Fill" Value="#D8FFF1"/></Trigger>
+<Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="disc" Property="Stroke" Value="#6FDDB7"/><Setter TargetName="disc" Property="StrokeThickness" Value="3"/></Trigger>
+<Trigger Property="IsPressed" Value="True"><Setter TargetName="disc" Property="Fill" Value="#93EACF"/></Trigger>
+<Trigger Property="IsEnabled" Value="False"><Setter TargetName="disc" Property="Opacity" Value=".6"/></Trigger>
+</ControlTemplate.Triggers>
+</ControlTemplate>
+<Style TargetType="Button">
+<Setter Property="Background" Value="#EDEDF0"/><Setter Property="Padding" Value="17,10"/>
+<Setter Property="Foreground" Value="#202125"/><Setter Property="FontWeight" Value="SemiBold"/>
+<Setter Property="Cursor" Value="Hand"/>
+<Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+<Border x:Name="surface" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+<ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+</Border>
+<ControlTemplate.Triggers>
+<Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="Opacity" Value=".74"/></Trigger>
+<Trigger Property="IsPressed" Value="True"><Setter TargetName="surface" Property="Opacity" Value=".55"/></Trigger>
+<Trigger Property="IsEnabled" Value="False"><Setter TargetName="surface" Property="Opacity" Value=".48"/></Trigger>
+</ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style TargetType="TextBox"><Setter Property="Padding" Value="9,6"/><Setter Property="BorderBrush" Value="#DADADD"/></Style>
+<Style TargetType="ComboBox"><Setter Property="Padding" Value="9,6"/></Style>
+</Window.Resources>
+<Grid>
+<Grid.ColumnDefinitions><ColumnDefinition Width="203"/><ColumnDefinition/></Grid.ColumnDefinitions>
+<Border Background="#F0F0F2" BorderBrush="#E4E4E7" BorderThickness="0,0,1,0" Padding="15,29,15,20">
+<DockPanel>
+<StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="9,0,0,38">
+<Border Background="#191A1E" CornerRadius="11" Width="37" Height="37">
+<Path Fill="White" Stretch="Uniform" Margin="7" Data="M73 18 L29 72 60 72 51 110 99 54 67 54Z"/></Border>
+<TextBlock FontSize="21" FontWeight="Bold" Margin="11,2,0,0">Zap App</TextBlock>
+</StackPanel>
+<StackPanel DockPanel.Dock="Bottom" Margin="9,0,0,2">
+<Button x:Name="access" Background="#DFDFE3" FontSize="12" Padding="8,9" Margin="0,0,7,16">Права администратора</Button>
+<TextBlock x:Name="version" FontWeight="SemiBold"/>
+<TextBlock x:Name="connection" Margin="0,5,0,0" FontSize="12" Foreground="#666873"/>
+</StackPanel>
+<StackPanel x:Name="menu"/>
+</DockPanel></Border>
+<DockPanel Grid.Column="1" Margin="32,22,32,14">
+<Grid DockPanel.Dock="Top" Margin="0,0,0,15">
+<TextBlock x:Name="heading" FontWeight="SemiBold" FontSize="28"/>
+<Button x:Name="top" HorizontalAlignment="Right" FontSize="13"/>
+</Grid>
+<StackPanel DockPanel.Dock="Bottom" Margin="0,3,0,0">
+<ProgressBar x:Name="progress" Height="4" Foreground="#35363A" BorderThickness="0" Visibility="Collapsed"/>
+<DockPanel Margin="0,6,0,0">
+<Button x:Name="cancel" DockPanel.Dock="Right" Padding="11,5" Visibility="Collapsed">Остановить</Button>
+<TextBlock x:Name="note" FontSize="13" Foreground="#62646C" VerticalAlignment="Center" TextWrapping="Wrap"/>
+</DockPanel>
+</StackPanel>
+<ScrollViewer x:Name="scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+<StackPanel x:Name="body" Margin="0,0,5,0"/>
+</ScrollViewer>
+</DockPanel>
+</Grid>
+</Window>
